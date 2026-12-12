@@ -1,0 +1,83 @@
+
+trigger:
+- main
+
+pool:
+  name: IDEAPAD
+  
+variables:
+  buildConfiguration: 'Release'
+
+stages:
+
+# =========================
+# STAGE 1: BUILD
+# =========================
+- stage: Build
+  displayName: 'Build .NET 10 WebAPI'
+
+  jobs:
+  - job: BuildJob
+    # displayName: Build EmployeeAPI
+
+    steps:
+
+    - task: UseDotNet@2
+      # displayName: Install .NET 10 SDK
+      inputs:
+        packageType: 'sdk'
+        version: '10.x'
+
+    - script: dotnet restore EmployeeAPI.csproj
+      displayName: 'Restore NuGet Packages'
+
+    # - script: dotnet build --configuration Release
+    - script: dotnet build EmployeeAPI.csproj --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build Application'
+
+    # - script: dotnet publish --configuration Release -o $(Build.ArtifactStagingDirectory)
+    - script: dotnet publish EmployeeAPI.csproj -c Release -o $(Build.ArtifactStagingDirectory)
+      displayName: 'Publish WebAPI'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish Build Artifact'
+      inputs:
+        # targetPath: '$(Build.ArtifactStagingDirectory)'
+        targetPath: '$(Build.ArtifactStagingDirectory)'
+        artifact: 'drop'
+
+
+# =========================
+# STAGE 2: DEPLOY
+# =========================
+- stage: Deploy
+  displayName: 'Deploy to Azure App Service'
+
+  # - task: DownloadPipelineArtifact@2
+  dependsOn: Build
+
+  jobs:
+  - job: DeployJob
+    displayName: 'Deploy EmployeeAPI'
+
+    steps:
+
+    # - task: DownloadBuildArtifact@1
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download Build Artifact'
+      inputs:
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'drop'
+        # path: '$(Pipeline.Workspace)/drop'
+        targetPath: '$(Pipeline.Workspace)/drop'
+
+    - task: AzureWebApp@1
+      displayName: 'Deploy EmployeeAPI to Azure'
+      inputs:
+        azureSubscription: 'EmployeeManagmentConnection'
+        appType: 'webApp'
+        #appName: 'employeeapi-sandeepcicd'
+        appName: 'priyalWebapp'
+        #package: '$(Pipeline.Workspace)/drop'
+        package: '$(Pipeline.Workspace)/drop'
